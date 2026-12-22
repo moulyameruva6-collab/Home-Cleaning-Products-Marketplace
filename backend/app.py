@@ -78,7 +78,9 @@ def create_payment():
         return jsonify({"error": "Amount must be greater than zero"}), 400
 
     if not name or not email or len(phone) != 10:
-        return jsonify({"error": "Valid name, email and 10-digit phone are required"}), 400
+        return jsonify({
+            "error": "Valid name, email and 10-digit phone are required"
+        }), 400
 
     order_id = "cln_" + uuid.uuid4().hex[:20]
 
@@ -94,7 +96,7 @@ def create_payment():
         },
         "order_meta": {
             "return_url": (
-                "http://localhost:5173/checkout?order_id={order_id}"
+                "https://teal-daifuku-5a635d.netlify.app/checkout?order_id={order_id}"
             )
         },
         "order_note": "CleanNest Online Payment"
