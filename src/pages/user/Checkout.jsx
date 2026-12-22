@@ -11,8 +11,7 @@ import { placeOrder } from "../../redux/slices/orderSlice";
 import { removeFromCart } from "../../redux/slices/cartSlice";
 import "../../styles/Checkout.css";
 
-const BACKEND_URL = "http://127.0.0.1:5000";
-
+const BACKEND_URL = "https://home-cleaning-products-marketplace.onrender.com";
 // Load Cashfree SDK
 const loadCashfreeSDK = () => {
   return new Promise((resolve, reject) => {
