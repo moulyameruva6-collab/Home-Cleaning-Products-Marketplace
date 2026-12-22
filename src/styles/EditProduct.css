@@ -1,0 +1,85 @@
+.edit-product-page {
+  min-height: 85vh;
+  padding: 45px 20px;
+  background: #f5f9f7;
+}
+
+.edit-product-container {
+  max-width: 700px;
+  margin: auto;
+  padding: 35px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+}
+
+.edit-product-container h2 {
+  color: #087f70;
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+.edit-product-container > p {
+  color: #777;
+  margin-bottom: 25px;
+}
+
+.edit-product-container form {
+  display: flex;
+  flex-direction: column;
+}
+
+.edit-product-container label {
+  margin: 14px 0 8px;
+  font-weight: 600;
+  color: #333;
+}
+
+.edit-product-container input,
+.edit-product-container select,
+.edit-product-container textarea {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  font-size: 14px;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.edit-product-container input:focus,
+.edit-product-container select:focus,
+.edit-product-container textarea:focus {
+  border-color: #087f70;
+}
+
+.edit-product-buttons {
+  display: flex;
+  gap: 15px;
+  margin-top: 25px;
+}
+
+.edit-product-buttons button,
+.edit-product-page > button {
+  padding: 13px 22px;
+  background: #087f70;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.edit-product-buttons .cancel-edit {
+  background: #777;
+}
+
+@media (max-width: 600px) {
+  .edit-product-container {
+    padding: 22px;
+  }
+
+  .edit-product-buttons {
+    flex-direction: column;
+  }
+}

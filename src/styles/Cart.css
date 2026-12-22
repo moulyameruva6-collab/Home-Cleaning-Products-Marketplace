@@ -1,0 +1,147 @@
+.cart-page {
+  min-height: 80vh;
+  padding: 45px 7%;
+  background: #f5f9f7;
+}
+
+.cart-page h2 {
+  text-align: center;
+  color: #087f70;
+  font-size: 30px;
+  margin-bottom: 30px;
+}
+
+.cart-page > p {
+  text-align: center;
+  color: #777;
+  font-size: 18px;
+  margin: 25px 0;
+}
+
+.cart-page > a {
+  display: block;
+  width: fit-content;
+  margin: 20px auto;
+  padding: 12px 25px;
+  background: #087f70;
+  color: white;
+  text-decoration: none;
+  border-radius: 7px;
+}
+
+.cart-items {
+  max-width: 950px;
+  margin: auto;
+}
+
+.cart-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  background: white;
+  padding: 22px;
+  margin-bottom: 15px;
+  border-radius: 10px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+}
+
+.cart-item h3 {
+  color: #333;
+  margin-bottom: 8px;
+}
+
+.cart-item p {
+  color: #087f70;
+  font-weight: bold;
+}
+
+.cart-quantity {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.cart-quantity button {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 5px;
+  background: #e3f2ee;
+  color: #087f70;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.cart-quantity span {
+  font-weight: bold;
+}
+
+.remove-cart {
+  background: #ffe9e7;
+  color: #d93025;
+  border: none;
+  padding: 10px 15px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.cart-total {
+  max-width: 950px;
+  margin: 25px auto;
+  padding: 25px;
+  background: white;
+  border-radius: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cart-total h3 {
+  color: #087f70;
+  font-size: 23px;
+}
+
+.cart-total a {
+  background: #087f70;
+  color: white;
+  padding: 13px 22px;
+  border-radius: 7px;
+  text-decoration: none;
+}
+
+@media (max-width: 650px) {
+  .cart-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .cart-total {
+    flex-direction: column;
+    gap: 20px;
+  }
+}
+
+.buy-now-btn {
+  background: #16866f;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.buy-now-btn:hover {
+  background: #106b59;
+}
+
+.cart-total button {
+  background: #16866f;
+  color: white;
+  border: none;
+  padding: 12px 22px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}

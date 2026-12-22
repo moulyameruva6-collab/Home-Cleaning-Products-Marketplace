@@ -1,0 +1,161 @@
+.manage-orders {
+  padding: 30px;
+  min-height: 85vh;
+  background: #f5f9f7;
+}
+
+.orders-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+  gap: 15px;
+}
+
+.orders-header h1 {
+  color: #164b43;
+  font-size: 28px;
+  margin-bottom: 7px;
+}
+
+.orders-header p {
+  color: #71817d;
+  margin: 0;
+}
+
+.orders-count {
+  background: #087f70;
+  color: white;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.orders-table-container {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 3px 15px rgba(0, 0, 0, 0.05);
+  overflow-x: auto;
+}
+
+.orders-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 950px;
+}
+
+.orders-table th {
+  background: #e8f5f1;
+  color: #164b43;
+  padding: 15px 12px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.orders-table td {
+  padding: 15px 12px;
+  border-bottom: 1px solid #edf1ef;
+  color: #43534f;
+  font-size: 14px;
+}
+
+.orders-table tbody tr:hover {
+  background: #f8fcfa;
+}
+
+.orders-table td small {
+  display: block;
+  margin-top: 5px;
+  color: #899590;
+}
+
+.order-product {
+  margin-bottom: 5px;
+}
+
+.order-amount {
+  color: #087f70 !important;
+  font-weight: 700;
+}
+
+.order-status {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #fff2d8;
+  color: #a56a00;
+}
+
+.order-status.processing {
+  background: #e6f0ff;
+  color: #2463a6;
+}
+
+.order-status.shipped {
+  background: #eee8ff;
+  color: #6942a5;
+}
+
+.order-status.delivered {
+  background: #e1f7e9;
+  color: #188447;
+}
+
+.order-status.cancelled {
+  background: #ffe5e5;
+  color: #c03939;
+}
+
+.orders-table select {
+  padding: 8px;
+  border: 1px solid #cbd9d3;
+  border-radius: 6px;
+  outline: none;
+  background: white;
+  cursor: pointer;
+}
+
+.orders-table select:focus {
+  border-color: #087f70;
+}
+
+.no-orders {
+  text-align: center;
+  padding: 60px 20px;
+}
+
+.no-orders-icon {
+  font-size: 55px;
+  margin-bottom: 15px;
+}
+
+.no-orders h2 {
+  color: #164b43;
+  margin-bottom: 8px;
+}
+
+.no-orders p {
+  color: #84918c;
+}
+
+@media (max-width: 768px) {
+  .manage-orders {
+    padding: 18px;
+  }
+
+  .orders-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .orders-header h1 {
+    font-size: 23px;
+  }
+
+  .orders-table-container {
+    padding: 12px;
+  }
+}

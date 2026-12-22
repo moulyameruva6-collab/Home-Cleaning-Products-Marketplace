@@ -1,0 +1,192 @@
+.manage-users {
+  min-height: 85vh;
+  padding: 30px;
+  background: #f5f9f7;
+}
+
+.users-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.users-header h1 {
+  color: #164b43;
+  font-size: 28px;
+  margin-bottom: 7px;
+}
+
+.users-header p {
+  color: #71817d;
+}
+
+.users-count {
+  background: #087f70;
+  color: white;
+  padding: 12px 20px;
+  border-radius: 7px;
+  font-weight: 600;
+}
+
+.users-summary {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.user-summary-card {
+  background: white;
+  padding: 20px;
+  border-radius: 10px;
+  width: 220px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+}
+
+.user-summary-card > span {
+  font-size: 32px;
+}
+
+.user-summary-card h3 {
+  color: #71817d;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.user-summary-card h2 {
+  color: #087f70;
+  font-size: 25px;
+}
+
+.users-search {
+  margin-bottom: 20px;
+}
+
+.users-search input {
+  width: 320px;
+  max-width: 100%;
+  padding: 12px 15px;
+  border: 1px solid #d4e0da;
+  border-radius: 7px;
+  outline: none;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.users-search input:focus {
+  border-color: #087f70;
+}
+
+.users-table-container {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  overflow-x: auto;
+  box-shadow: 0 3px 15px rgba(0, 0, 0, 0.05);
+}
+
+.users-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+}
+
+.users-table th {
+  background: #e8f5f1;
+  color: #164b43;
+  text-align: left;
+  padding: 15px;
+  font-size: 14px;
+}
+
+.users-table td {
+  padding: 15px;
+  border-bottom: 1px solid #edf1ef;
+  color: #43534f;
+  font-size: 14px;
+}
+
+.user-name {
+  font-weight: 600;
+  color: #164b43 !important;
+}
+
+.user-role,
+.user-active,
+.user-inactive {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.user-role {
+  background: #e6f0ff;
+  color: #2463a6;
+}
+
+.user-active {
+  background: #e1f7e9;
+  color: #188447;
+}
+
+.user-inactive {
+  background: #ffe5e5;
+  color: #c03939;
+}
+
+.delete-user-btn {
+  padding: 8px 13px;
+  border: none;
+  border-radius: 5px;
+  background: #ffe5e5;
+  color: #c03939;
+  cursor: pointer;
+}
+
+.delete-user-btn:hover {
+  background: #ffd2d2;
+}
+
+.no-users {
+  text-align: center;
+  padding: 55px 20px;
+}
+
+.no-users div {
+  font-size: 50px;
+}
+
+.no-users h2 {
+  color: #164b43;
+  margin: 12px 0;
+}
+
+.no-users p {
+  color: #84918c;
+}
+
+@media (max-width: 768px) {
+  .manage-users {
+    padding: 18px;
+  }
+
+  .users-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .users-summary {
+    flex-wrap: wrap;
+  }
+
+  .user-summary-card {
+    flex: 1;
+    min-width: 130px;
+  }
+}

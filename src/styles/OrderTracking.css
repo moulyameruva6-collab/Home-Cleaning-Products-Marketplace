@@ -1,0 +1,256 @@
+.tracking-page {
+  min-height: 85vh;
+  padding: 35px;
+  background: #f5f9f7;
+}
+
+.tracking-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.tracking-header h1 {
+  color: #164b43;
+  font-size: 30px;
+  margin-bottom: 8px;
+}
+
+.tracking-header p {
+  color: #71817d;
+}
+
+.no-tracking-orders {
+  background: white;
+  max-width: 550px;
+  margin: 50px auto;
+  padding: 50px 20px;
+  text-align: center;
+  border-radius: 12px;
+}
+
+.tracking-empty-icon {
+  font-size: 65px;
+  margin-bottom: 15px;
+}
+
+.no-tracking-orders h2 {
+  color: #164b43;
+  margin-bottom: 10px;
+}
+
+.no-tracking-orders p {
+  color: #71817d;
+  margin-bottom: 22px;
+}
+
+.tracking-shop-btn {
+  display: inline-block;
+  background: #087f70;
+  color: white;
+  padding: 12px 22px;
+  border-radius: 7px;
+  text-decoration: none;
+}
+
+.tracking-orders-list {
+  max-width: 950px;
+  margin: auto;
+}
+
+.tracking-order-card {
+  background: white;
+  padding: 25px;
+  margin-bottom: 25px;
+  border-radius: 12px;
+  box-shadow: 0 3px 15px rgba(0, 0, 0, 0.05);
+}
+
+.tracking-order-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #edf1ef;
+}
+
+.tracking-order-header h3 {
+  color: #164b43;
+  margin-bottom: 6px;
+}
+
+.tracking-order-header p {
+  color: #899590;
+  font-size: 13px;
+}
+
+.tracking-status {
+  padding: 8px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #fff2d8;
+  color: #a56a00;
+}
+
+.tracking-status.processing {
+  background: #e6f0ff;
+  color: #2463a6;
+}
+
+.tracking-status.shipped {
+  background: #eee8ff;
+  color: #6942a5;
+}
+
+.tracking-status.delivered {
+  background: #e1f7e9;
+  color: #188447;
+}
+
+.tracking-status.cancelled {
+  background: #ffe5e5;
+  color: #c03939;
+}
+
+.tracking-products {
+  padding: 20px 0;
+  border-bottom: 1px solid #edf1ef;
+}
+
+.tracking-products h4,
+.tracking-progress h4 {
+  color: #164b43;
+  margin-bottom: 15px;
+}
+
+.tracking-product {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 12px 0;
+}
+
+.tracking-product strong {
+  color: #164b43;
+}
+
+.tracking-product p {
+  color: #899590;
+  font-size: 13px;
+  margin-top: 5px;
+}
+
+.tracking-details {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 0;
+  border-bottom: 1px solid #edf1ef;
+}
+
+.tracking-details div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tracking-details span {
+  color: #899590;
+  font-size: 13px;
+}
+
+.tracking-details strong {
+  color: #087f70;
+}
+
+.tracking-progress {
+  padding-top: 22px;
+}
+
+.progress-steps {
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+  gap: 8px;
+}
+
+.progress-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  position: relative;
+  color: #9aa6a1;
+  font-size: 13px;
+  z-index: 1;
+}
+
+.progress-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #e5ebe8;
+  color: #71817d;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 600;
+}
+
+.progress-step.completed .progress-circle {
+  background: #087f70;
+  color: white;
+}
+
+.progress-step.completed {
+  color: #087f70;
+  font-weight: 600;
+}
+
+.cancelled-message {
+  color: #c03939;
+  background: #ffe5e5;
+  padding: 12px;
+  border-radius: 7px;
+}
+
+@media (max-width: 600px) {
+  .tracking-page {
+    padding: 18px;
+  }
+
+  .tracking-order-card {
+    padding: 17px;
+  }
+
+  .tracking-order-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .tracking-details {
+    flex-direction: column;
+  }
+
+  .progress-step {
+    font-size: 10px;
+  }
+
+  .progress-circle {
+    width: 29px;
+    height: 29px;
+  }
+}
+
+
+.payment-paid {
+  color: #16866f;
+  font-weight: 700;
+}
+
+.payment-pending {
+  color: #d97706;
+  font-weight: 700;
+}

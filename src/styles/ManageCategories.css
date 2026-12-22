@@ -1,0 +1,132 @@
+.manage-categories-page {
+  min-height: 85vh;
+  padding: 40px 6%;
+  background: #f5f9f7;
+}
+
+.manage-categories-header {
+  margin-bottom: 30px;
+}
+
+.manage-categories-header h1 {
+  color: #087f70;
+  font-size: 30px;
+  margin-bottom: 8px;
+}
+
+.manage-categories-header p {
+  color: #777;
+}
+
+.category-form-card,
+.category-table-card {
+  background: white;
+  padding: 28px;
+  margin-bottom: 30px;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+}
+
+.category-form-card h2,
+.category-table-card h2 {
+  color: #087f70;
+  margin-bottom: 22px;
+}
+
+.category-form-card form {
+  display: flex;
+  flex-direction: column;
+}
+
+.category-form-card label {
+  margin: 12px 0 8px;
+  font-weight: 600;
+  color: #333;
+}
+
+.category-form-card input,
+.category-form-card textarea {
+  padding: 13px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  font-size: 14px;
+  outline: none;
+  font-family: Arial, sans-serif;
+}
+
+.category-form-card input:focus,
+.category-form-card textarea:focus {
+  border-color: #087f70;
+}
+
+.category-form-buttons {
+  display: flex;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.category-form-buttons button {
+  padding: 12px 22px;
+  background: #087f70;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.category-form-buttons .cancel-category {
+  background: #777;
+}
+
+.category-table-wrapper {
+  overflow-x: auto;
+}
+
+.category-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 600px;
+}
+
+.category-table th,
+.category-table td {
+  padding: 15px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+
+.category-table th {
+  background: #e8f5f1;
+  color: #087f70;
+}
+
+.category-table td {
+  color: #555;
+}
+
+.edit-category-btn,
+.delete-category-btn {
+  padding: 8px 13px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  margin-right: 8px;
+}
+
+.edit-category-btn {
+  background: #e3f2fd;
+  color: #1976d2;
+}
+
+.delete-category-btn {
+  background: #ffe9e7;
+  color: #d93025;
+}
+
+@media (max-width: 600px) {
+  .category-form-card,
+  .category-table-card {
+    padding: 18px;
+  }
+}
