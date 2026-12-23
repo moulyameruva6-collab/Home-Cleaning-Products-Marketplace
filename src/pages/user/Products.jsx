@@ -1,6 +1,6 @@
 
-import React, { useMemo, useState } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import React, { useMemo, useState, useEffect } from "react";
+import { useDispatch } from "react-redux";
 import { Link } from "react-router-dom";
 import {
   Search,
@@ -17,13 +17,52 @@ import { addToCart } from "../../redux/slices/cartSlice";
 import { addToWishlist } from "../../redux/slices/wishlistSlice";
 import "../../styles/Products.css";
 
+const API_URL = "https://home-cleaning-products-marketplace.onrender.com";
+
 const Products = () => {
   const dispatch = useDispatch();
-  const products = useSelector((state) => state.products.items || []);
+
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [sort, setSort] = useState("default");
+
+  // Fetch products from Supabase through Flask API
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await fetch(`${API_URL}/api/products`);
+
+        if (!response.ok) {
+          throw new Error("Unable to load products.");
+        }
+
+        const data = await response.json();
+
+        if (data.status === "error") {
+          throw new Error(data.message || "Failed to load products.");
+        }
+
+        setProducts(Array.isArray(data.products) ? data.products : []);
+      } catch (err) {
+        console.error("Products API error:", err);
+        setError(
+          "Unable to load products. Please check your connection and try again."
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, [retry]);
 
   const categories = [
     "All",
@@ -126,149 +165,170 @@ const Products = () => {
 
           <div className="products-count">
             <ShoppingBag size={17} />
-            <span>{filteredProducts.length} Products</span>
+            <span>{loading ? "Loading..." : `${filteredProducts.length} Products`}</span>
           </div>
         </div>
 
-        <div className="products-toolbar">
-          <div className="products-search">
-            <Search size={19} />
-            <input
-              type="text"
-              placeholder="Search cleaning products..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                className="clear-search"
-                onClick={() => setSearch("")}
-                aria-label="Clear search"
-              >
-                <X size={17} />
-              </button>
-            )}
-          </div>
-
-          <div className="products-filter">
-            <SlidersHorizontal size={17} />
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              aria-label="Filter by category"
-            >
-              {categories.map((item) => (
-                <option value={item} key={item}>{item === "All" ? "All Categories" : item}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="products-sort">
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              aria-label="Sort products"
-            >
-              <option value="default">Sort: Featured</option>
-              <option value="low">Price: Low to High</option>
-              <option value="high">Price: High to Low</option>
-              <option value="name">Name: A to Z</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="products-active-row">
-          <span>
-            Showing <strong>{filteredProducts.length}</strong> products
-          </span>
-
-          {(search || category !== "All" || sort !== "default") && (
-            <button className="reset-filters" onClick={clearFilters}>
-              Clear filters <X size={14} />
-            </button>
-          )}
-        </div>
-
-        {filteredProducts.length === 0 ? (
+        {loading ? (
           <div className="no-products-user">
-            <div className="empty-icon"><Search size={32} /></div>
-            <h2>No products found</h2>
-            <p>Try a different keyword or change your filters.</p>
-            <button onClick={clearFilters}>Clear all filters</button>
+            <h2>Loading products...</h2>
+            <p>Please wait while we fetch products.</p>
+          </div>
+        ) : error ? (
+          <div className="no-products-user">
+            <h2>Unable to load products</h2>
+            <p>{error}</p>
+            <button onClick={() => setRetry((prev) => prev + 1)}>
+              Try Again
+            </button>
           </div>
         ) : (
-          <div className="user-products-grid">
-            {filteredProducts.map((product) => {
-              const inStock = Number(product.stock || 0) > 0;
-              const productId = product.id ?? product._id;
+          <>
+            <div className="products-toolbar">
+              <div className="products-search">
+                <Search size={19} />
+                <input
+                  type="text"
+                  placeholder="Search cleaning products..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {search && (
+                  <button
+                    className="clear-search"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                  >
+                    <X size={17} />
+                  </button>
+                )}
+              </div>
 
-              return (
-                <article className="user-product-card" key={productId}>
-                  <div className="user-product-image-wrap">
-                    <span className="product-category-tag">
-                      {product.category || "Home Cleaning"}
-                    </span>
+              <div className="products-filter">
+                <SlidersHorizontal size={17} />
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  aria-label="Filter by category"
+                >
+                  {categories.map((item) => (
+                    <option value={item} key={item}>
+                      {item === "All" ? "All Categories" : item}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                    <button
-                      className="user-wishlist-btn"
-                      onClick={() => handleWishlist(product)}
-                      title="Add to Wishlist"
-                      aria-label={`Add ${product.name} to wishlist`}
-                    >
-                      <Heart size={19} />
-                    </button>
+              <div className="products-sort">
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value)}
+                  aria-label="Sort products"
+                >
+                  <option value="default">Sort: Featured</option>
+                  <option value="low">Price: Low to High</option>
+                  <option value="high">Price: High to Low</option>
+                  <option value="name">Name: A to Z</option>
+                </select>
+              </div>
+            </div>
 
-                    <Link
-                      to={`/product/${productId}`}
-                      className="user-product-image-link"
-                    >
-                      {product.image ? (
-                        <img src={product.image} alt={product.name} />
-                      ) : (
-                        <div className="user-product-placeholder">🧴</div>
-                      )}
-                    </Link>
+            <div className="products-active-row">
+              <span>
+                Showing <strong>{filteredProducts.length}</strong> products
+              </span>
 
-                    <span className={`product-stock-tag ${inStock ? "available" : "unavailable"}`}>
-                      {inStock ? "In Stock" : "Out of Stock"}
-                    </span>
-                  </div>
+              {(search || category !== "All" || sort !== "default") && (
+                <button className="reset-filters" onClick={clearFilters}>
+                  Clear filters <X size={14} />
+                </button>
+              )}
+            </div>
 
-                  <div className="user-product-info">
-                    <Link
-                      to={`/product/${productId}`}
-                      className="user-product-name"
-                    >
-                      {product.name}
-                    </Link>
+            {filteredProducts.length === 0 ? (
+              <div className="no-products-user">
+                <div className="empty-icon"><Search size={32} /></div>
+                <h2>No products found</h2>
+                <p>Try a different keyword or change your filters.</p>
+                <button onClick={clearFilters}>Clear all filters</button>
+              </div>
+            ) : (
+              <div className="user-products-grid">
+                {filteredProducts.map((product) => {
+                  const inStock = Number(product.stock || 0) > 0;
+                  const productId = product.id ?? product._id;
 
-                    <div className="product-price-row">
-                      <h3>₹{Number(product.price || 0).toLocaleString("en-IN")}</h3>
-                      <span>Inclusive of all taxes</span>
-                    </div>
+                  return (
+                    <article className="user-product-card" key={productId}>
+                      <div className="user-product-image-wrap">
+                        <span className="product-category-tag">
+                          {product.category || "Home Cleaning"}
+                        </span>
 
-                    <div className="user-product-actions">
-                      <Link
-                        to={`/product/${productId}`}
-                        className="view-product-btn"
-                      >
-                        View Details <ArrowUpRight size={16} />
-                      </Link>
+                        <button
+                          className="user-wishlist-btn"
+                          onClick={() => handleWishlist(product)}
+                          title="Add to Wishlist"
+                          aria-label={`Add ${product.name} to wishlist`}
+                        >
+                          <Heart size={19} />
+                        </button>
 
-                      <button
-                        className="user-add-cart-btn"
-                        onClick={() => handleAddToCart(product)}
-                        disabled={!inStock}
-                      >
-                        <ShoppingBag size={16} />
-                        {inStock ? "Add to Cart" : "Unavailable"}
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                        <Link
+                          to={`/product/${productId}`}
+                          className="user-product-image-link"
+                        >
+                          {product.image ? (
+                            <img src={product.image} alt={product.name} />
+                          ) : (
+                            <div className="user-product-placeholder">🧴</div>
+                          )}
+                        </Link>
+
+                        <span className={`product-stock-tag ${inStock ? "available" : "unavailable"}`}>
+                          {inStock ? "In Stock" : "Out of Stock"}
+                        </span>
+                      </div>
+
+                      <div className="user-product-info">
+                        <Link
+                          to={`/product/${productId}`}
+                          className="user-product-name"
+                        >
+                          {product.name}
+                        </Link>
+
+                        <div className="product-price-row">
+                          <h3>
+                            ₹{Number(product.price || 0).toLocaleString("en-IN")}
+                          </h3>
+                          <span>Inclusive of all taxes</span>
+                        </div>
+
+                        <div className="user-product-actions">
+                          <Link
+                            to={`/product/${productId}`}
+                            className="view-product-btn"
+                          >
+                            View Details <ArrowUpRight size={16} />
+                          </Link>
+
+                          <button
+                            className="user-add-cart-btn"
+                            onClick={() => handleAddToCart(product)}
+                            disabled={!inStock}
+                          >
+                            <ShoppingBag size={16} />
+                            {inStock ? "Add to Cart" : "Unavailable"}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </section>
     </main>
