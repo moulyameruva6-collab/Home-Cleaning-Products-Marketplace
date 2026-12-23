@@ -12,24 +12,27 @@ load_dotenv()
 
 app = Flask(__name__)
 
+# Frontend website URLs
 CORS(
     app,
     resources={
         r"/api/*": {
             "origins": [
                 "http://localhost:5173",
-                "https://teal-daifuku-5a635d.netlify.app"
+                "https://teal-daifuku-5a635d.netlify.app",
+                "https://home-cleaning-products-marketplace.netlify.app"
             ]
         }
     }
 )
 
+# Cashfree configuration
 CLIENT_ID = os.getenv("CASHFREE_CLIENT_ID")
 CLIENT_SECRET = os.getenv("CASHFREE_CLIENT_SECRET")
 API_VERSION = os.getenv("CASHFREE_API_VERSION", "2025-01-01")
 
+# Sandbox mode
 BASE_URL = "https://sandbox.cashfree.com/pg"
-
 
 def cashfree_headers():
     return {
@@ -40,14 +43,12 @@ def cashfree_headers():
         "Accept": "application/json"
     }
 
-
 @app.route("/", methods=["GET"])
 def home():
     return jsonify({
         "message": "CleanNest Backend is Running!",
         "status": "success"
     })
-
 
 @app.route("/api/health", methods=["GET"])
 def health():
@@ -56,12 +57,14 @@ def health():
         "project": "CleanNest"
     })
 
-
+# CREATE PAYMENT
 @app.route("/api/payment/create", methods=["POST"])
 def create_payment():
 
     if not CLIENT_ID or not CLIENT_SECRET:
-        return jsonify({"error": "Cashfree credentials are missing"}), 500
+        return jsonify({
+            "error": "Cashfree credentials are missing"
+        }), 500
 
     data = request.get_json(silent=True) or {}
 
@@ -75,7 +78,9 @@ def create_payment():
     phone = re.sub(r"\D", "", str(data.get("phone", "")))
 
     if amount <= 0:
-        return jsonify({"error": "Amount must be greater than zero"}), 400
+        return jsonify({
+            "error": "Amount must be greater than zero"
+        }), 400
 
     if not name or not email or len(phone) != 10:
         return jsonify({
@@ -96,7 +101,7 @@ def create_payment():
         },
         "order_meta": {
             "return_url": (
-                "https://teal-daifuku-5a635d.netlify.app/checkout?order_id={order_id}"
+                "https://home-cleaning-products-marketplace.netlify.app/checkout?order_id={order_id}"
             )
         },
         "order_note": "CleanNest Online Payment"
@@ -125,14 +130,18 @@ def create_payment():
         }), 200
 
     except requests.RequestException:
-        return jsonify({"error": "Unable to connect to Cashfree"}), 502
+        return jsonify({
+            "error": "Unable to connect to Cashfree"
+        }), 502
 
-
+# VERIFY PAYMENT
 @app.route("/api/payment/verify/<order_id>", methods=["GET"])
 def verify_payment(order_id):
 
     if not CLIENT_ID or not CLIENT_SECRET:
-        return jsonify({"error": "Cashfree credentials are missing"}), 500
+        return jsonify({
+            "error": "Cashfree credentials are missing"
+        }), 500
 
     try:
         response = requests.get(
@@ -150,12 +159,22 @@ def verify_payment(order_id):
             }), response.status_code
 
         if not isinstance(result, list):
-            return jsonify({"error": "Unexpected Cashfree response"}), 502
+            return jsonify({
+                "error": "Unexpected Cashfree response"
+            }), 502
 
-        if any(p.get("payment_status") == "SUCCESS" for p in result):
+        if any(
+            payment.get("payment_status") == "SUCCESS"
+            for payment in result
+        ):
             status = "SUCCESS"
-        elif any(p.get("payment_status") == "PENDING" for p in result):
+
+        elif any(
+            payment.get("payment_status") == "PENDING"
+            for payment in result
+        ):
             status = "PENDING"
+
         else:
             status = "FAILED"
 
@@ -165,8 +184,9 @@ def verify_payment(order_id):
         })
 
     except requests.RequestException:
-        return jsonify({"error": "Unable to connect to Cashfree"}), 502
-
+        return jsonify({
+            "error": "Unable to connect to Cashfree"
+        }), 502
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
