@@ -111,6 +111,120 @@ def db_test():
         if connection:
             connection.close()
 
+# GET ALL PRODUCTS
+@app.route("/api/products", methods=["GET"])
+def get_products():
+    connection = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT p.id, p.name, c.name, p.price, p.stock,
+                   p.description, p.image_url
+            FROM products p
+            LEFT JOIN categories c ON p.category_id = c.id
+            WHERE p.is_active = TRUE
+            ORDER BY p.id DESC
+        """)
+
+        rows = cursor.fetchall()
+        cursor.close()
+
+        products = [{
+            "id": row[0],
+            "name": row[1],
+            "category": row[2] or "",
+            "price": float(row[3]),
+            "stock": row[4],
+            "description": row[5] or "",
+            "image": row[6] or ""
+        } for row in rows]
+
+        return jsonify(products), 200
+
+    except Exception:
+        app.logger.exception("Get products failed")
+        return jsonify({"error": "Unable to fetch products"}), 500
+
+    finally:
+        if connection:
+            connection.close()
+
+
+# ADD PRODUCT
+@app.route("/api/products", methods=["POST"])
+def add_product_api():
+    connection = None
+
+    try:
+        data = request.get_json(silent=True) or {}
+
+        name = str(data.get("name", "")).strip()
+        category = str(data.get("category", "")).strip()
+        description = str(data.get("description", "")).strip()
+        image = str(data.get("image", "")).strip()
+
+        try:
+            price = float(data.get("price", 0))
+            stock = int(data.get("stock", -1))
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid price or stock"}), 400
+
+        if not name or not category:
+            return jsonify({"error": "Name and category are required"}), 400
+
+        if price <= 0 or stock < 0:
+            return jsonify({"error": "Invalid price or stock"}), 400
+
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            INSERT INTO categories (name)
+            VALUES (%s)
+            ON CONFLICT (name)
+            DO UPDATE SET name = EXCLUDED.name
+            RETURNING id
+        """, (category,))
+
+        category_id = cursor.fetchone()[0]
+
+        cursor.execute("""
+            INSERT INTO products
+            (name, description, price, stock, image_url, category_id)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id
+        """, (name, description, price, stock, image, category_id))
+
+        product_id = cursor.fetchone()[0]
+        connection.commit()
+        cursor.close()
+
+        return jsonify({
+            "message": "Product added successfully",
+            "product": {
+                "id": product_id,
+                "name": name,
+                "category": category,
+                "price": price,
+                "stock": stock,
+                "description": description,
+                "image": image
+            }
+        }), 201
+
+    except Exception:
+        if connection:
+            connection.rollback()
+
+        app.logger.exception("Add product failed")
+        return jsonify({"error": "Unable to add product"}), 500
+
+    finally:
+        if connection:
+            connection.close()
+
 
 # CREATE CASHFREE PAYMENT
 @app.route("/api/payment/create", methods=["POST"])

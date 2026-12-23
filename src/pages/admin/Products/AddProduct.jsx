@@ -5,6 +5,9 @@ import { useNavigate, Link } from "react-router-dom";
 import { addProduct } from "../../../redux/slices/productSlice";
 import "../../../styles/AddProduct.css";
 
+const API_URL =
+  "https://home-cleaning-products-marketplace.onrender.com";
+
 const initialProduct = {
   name: "",
   category: "",
@@ -19,6 +22,7 @@ const AddProduct = () => {
   const navigate = useNavigate();
 
   const [product, setProduct] = useState(initialProduct);
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -29,13 +33,13 @@ const AddProduct = () => {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const name = product.name.trim();
-    const description = product.description.trim();
+    const category = product.category.trim();
 
-    if (!name || !product.category) {
+    if (!name || !category) {
       alert("Please fill all required fields.");
       return;
     }
@@ -45,27 +49,53 @@ const AddProduct = () => {
       return;
     }
 
-    if (Number(product.stock) < 0 || product.stock === "") {
+    if (
+      product.stock === "" ||
+      !Number.isInteger(Number(product.stock)) ||
+      Number(product.stock) < 0
+    ) {
       alert("Please enter a valid stock quantity.");
       return;
     }
 
     const newProduct = {
-      id: Date.now(),
       name,
-      category: product.category,
+      category,
       price: Number(product.price),
       stock: Number(product.stock),
-      description,
+      description: product.description.trim(),
       image: product.image.trim(),
     };
 
-    dispatch(addProduct(newProduct));
+    try {
+      setLoading(true);
 
-    alert("Product added successfully!");
+      const response = await fetch(`${API_URL}/api/products`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(newProduct),
+      });
 
-    setProduct(initialProduct);
-    navigate("/admin/products");
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Unable to add product");
+      }
+
+      dispatch(addProduct(result.product));
+
+      alert("Product added successfully!");
+
+      setProduct(initialProduct);
+      navigate("/admin/products");
+
+    } catch (error) {
+      alert(error.message || "Something went wrong.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -159,14 +189,15 @@ const AddProduct = () => {
           />
 
           <div className="add-product-buttons">
-            <button type="submit" className="add-product-submit">
-              Add Product →
+            <button
+              type="submit"
+              className="add-product-submit"
+              disabled={loading}
+            >
+              {loading ? "Saving..." : "Add Product →"}
             </button>
 
-            <Link
-              to="/admin/products"
-              className="add-product-cancel"
-            >
+            <Link to="/admin/products" className="add-product-cancel">
               Cancel
             </Link>
           </div>
