@@ -3,6 +3,7 @@ import os
 import uuid
 import re
 import requests
+import psycopg2
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -12,7 +13,6 @@ load_dotenv()
 
 app = Flask(__name__)
 
-# Frontend website URLs
 CORS(
     app,
     resources={
@@ -31,8 +31,12 @@ CLIENT_ID = os.getenv("CASHFREE_CLIENT_ID")
 CLIENT_SECRET = os.getenv("CASHFREE_CLIENT_SECRET")
 API_VERSION = os.getenv("CASHFREE_API_VERSION", "2025-01-01")
 
-# Sandbox mode
+# Supabase PostgreSQL configuration
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+# Cashfree Sandbox
 BASE_URL = "https://sandbox.cashfree.com/pg"
+
 
 def cashfree_headers():
     return {
@@ -43,12 +47,25 @@ def cashfree_headers():
         "Accept": "application/json"
     }
 
+
+def get_db_connection():
+    if not DATABASE_URL:
+        raise Exception("DATABASE_URL is not configured")
+
+    return psycopg2.connect(
+        DATABASE_URL,
+        connect_timeout=10,
+        sslmode="require"
+    )
+
+
 @app.route("/", methods=["GET"])
 def home():
     return jsonify({
         "message": "CleanNest Backend is Running!",
         "status": "success"
     })
+
 
 @app.route("/api/health", methods=["GET"])
 def health():
@@ -57,7 +74,45 @@ def health():
         "project": "CleanNest"
     })
 
-# CREATE PAYMENT
+
+# TEST SUPABASE DATABASE CONNECTION
+@app.route("/api/db-test", methods=["GET"])
+def db_test():
+    connection = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            "SELECT current_database(), version()"
+        )
+
+        result = cursor.fetchone()
+
+        cursor.close()
+
+        return jsonify({
+            "status": "success",
+            "message": "Supabase database connected successfully!",
+            "database": result[0],
+            "connection": "connected"
+        }), 200
+
+    except Exception as error:
+        app.logger.error("Database connection failed: %s", error)
+
+        return jsonify({
+            "status": "error",
+            "message": "Database connection failed. Check Render DATABASE_URL and Supabase settings."
+        }), 500
+
+    finally:
+        if connection:
+            connection.close()
+
+
+# CREATE CASHFREE PAYMENT
 @app.route("/api/payment/create", methods=["POST"])
 def create_payment():
 
@@ -134,7 +189,8 @@ def create_payment():
             "error": "Unable to connect to Cashfree"
         }), 502
 
-# VERIFY PAYMENT
+
+# VERIFY CASHFREE PAYMENT
 @app.route("/api/payment/verify/<order_id>", methods=["GET"])
 def verify_payment(order_id):
 
@@ -187,6 +243,7 @@ def verify_payment(order_id):
         return jsonify({
             "error": "Unable to connect to Cashfree"
         }), 502
+
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
