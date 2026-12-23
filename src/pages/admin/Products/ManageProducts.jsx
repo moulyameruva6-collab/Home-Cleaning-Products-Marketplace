@@ -1,20 +1,55 @@
-import React, { useState } from "react";
-import { useSelector, useDispatch } from "react-redux";
+
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { deleteProduct } from "../../../redux/slices/productSlice";
+import { useDispatch } from "react-redux";
 import "../../../styles/ManageProducts.css";
+
+const API_URL = "https://home-cleaning-products-marketplace.onrender.com";
 
 const ManageProducts = () => {
   const dispatch = useDispatch();
 
-  const products = useSelector((state) => state.products.items);
-
+  const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const fetchProducts = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await fetch(`${API_URL}/api/products`);
+
+      if (!response.ok) {
+        throw new Error("Unable to fetch products");
+      }
+
+      const data = await response.json();
+
+      const productList = Array.isArray(data)
+        ? data
+        : Array.isArray(data.products)
+        ? data.products
+        : [];
+
+      setProducts(productList);
+    } catch (err) {
+      setError(err.message || "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProducts();
+  }, []);
 
   const categories = [
     "All",
-    ...new Set(products.map((product) => product.category).filter(Boolean)),
+    ...new Set(products.map((p) => p.category).filter(Boolean)),
   ];
 
   const filteredProducts = products.filter((product) => {
@@ -28,14 +63,14 @@ const ManageProducts = () => {
     return matchesSearch && matchesCategory;
   });
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     const confirmDelete = window.confirm(
       "Are you sure you want to delete this product?"
     );
 
-    if (confirmDelete) {
-      dispatch(deleteProduct(id));
-    }
+    if (!confirmDelete) return;
+
+    alert("Delete API is not connected yet. We will connect it next.");
   };
 
   return (
@@ -84,7 +119,14 @@ const ManageProducts = () => {
       </div>
 
       <div className="products-table-container">
-        {filteredProducts.length === 0 ? (
+        {loading ? (
+          <p>Loading products...</p>
+        ) : error ? (
+          <div className="no-products">
+            <h2>{error}</h2>
+            <button onClick={fetchProducts}>Retry</button>
+          </div>
+        ) : filteredProducts.length === 0 ? (
           <div className="no-products">
             <div>📦</div>
             <h2>No Products Found</h2>
@@ -110,7 +152,13 @@ const ManageProducts = () => {
                   <td>
                     {product.image ? (
                       <img
-                        src={product.image}
+                        src={
+                          product.image.startsWith("http")
+                            ? product.image
+                            : product.image.startsWith("/")
+                            ? product.image
+                            : `/${product.image}`
+                        }
                         alt={product.name}
                         className="manage-product-image"
                       />
@@ -120,7 +168,6 @@ const ManageProducts = () => {
                   </td>
 
                   <td className="product-name">{product.name}</td>
-
                   <td>{product.category}</td>
 
                   <td className="product-price">
