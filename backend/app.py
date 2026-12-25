@@ -154,6 +154,7 @@ def register():
         connection = get_db_connection()
         cursor = connection.cursor()
 
+        # Database automatically generates BIGINT id
         cursor.execute(
             """
             INSERT INTO users
@@ -361,13 +362,13 @@ def add_product():
 
         cursor.execute(
             """
-            INSERT INTO categories (id, name)
-            VALUES (%s, %s)
+            INSERT INTO categories (name)
+            VALUES (%s)
             ON CONFLICT (name)
             DO UPDATE SET name = EXCLUDED.name
             RETURNING id
             """,
-            (str(uuid.uuid4()), category)
+            (category,)
         )
 
         category_id = cursor.fetchone()[0]
@@ -375,13 +376,12 @@ def add_product():
         cursor.execute(
             """
             INSERT INTO products
-            (id, name, description, price, stock, image_url,
+            (name, description, price, stock, image_url,
              category_id, is_active)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE)
+            VALUES (%s, %s, %s, %s, %s, %s, TRUE)
             RETURNING id
             """,
             (
-                str(uuid.uuid4()),
                 name,
                 description,
                 price,
@@ -416,7 +416,9 @@ def add_product():
             connection.close()
 
 
-# ---------------- CREATE ORDER API ----------------
+
+
+# ---------------- CREATE AND LIST ORDERS ----------------
 
 @app.route("/api/orders", methods=["POST"])
 def create_order():
@@ -431,38 +433,22 @@ def create_order():
         customer_name = str(
             data.get("customer_name") or customer.get("name") or ""
         ).strip()
-
-        email = str(
-            data.get("email") or customer.get("email") or ""
-        ).strip().lower()
-
-        phone = str(
-            data.get("phone") or customer.get("phone") or ""
-        ).strip()
-
+        email = str(data.get("email") or customer.get("email") or "").strip().lower()
+        phone = str(data.get("phone") or customer.get("phone") or "").strip()
         shipping_address = str(
             data.get("shipping_address")
             or ", ".join(
-                str(part) for part in [
+                part for part in [
                     customer.get("address"),
                     customer.get("city"),
                     customer.get("pincode")
                 ] if part
             )
         ).strip()
-
         payment_method = str(
-            data.get("payment_method")
-            or data.get("paymentMethod")
-            or customer.get("paymentMethod")
-            or ""
+            data.get("payment_method") or data.get("paymentMethod") or ""
         ).strip()
-
-        cashfree_order_id = str(
-            data.get("cashfree_order_id")
-            or data.get("cashfreeOrderId")
-            or ""
-        ).strip() or None
+        cashfree_order_id = str(data.get("cashfree_order_id") or "").strip() or None
 
         if not customer_name or not email or not phone or not shipping_address:
             return jsonify({
@@ -511,17 +497,11 @@ def create_order():
                     "message": "Enter valid product name, quantity and price"
                 }), 400
 
-            # Product IDs in this project are UUID strings,
-            # while order_items.product_id is BIGINT.
-            # Store NULL for non-numeric product IDs.
+            # order_items.product_id is BIGINT in this database.
+            # If the frontend ID is not numeric, save the item with product_id NULL.
             raw_product_id = item.get("id") or item.get("product_id")
-
             try:
-                product_id = (
-                    int(raw_product_id)
-                    if raw_product_id is not None
-                    else None
-                )
+                product_id = int(raw_product_id) if raw_product_id is not None else None
             except (TypeError, ValueError):
                 product_id = None
 
@@ -531,16 +511,12 @@ def create_order():
                 "quantity": quantity,
                 "price": price
             })
-
             calculated_total += price * quantity
 
-        calculated_total = calculated_total.quantize(
-            Decimal("0.01")
-        )
+        calculated_total = calculated_total.quantize(Decimal("0.01"))
 
-        # Verify Cashfree payment before saving online order.
+        # Verify online payments directly with Cashfree before inserting the order.
         if payment_method == "Online Payment":
-
             if not cashfree_order_id or not CLIENT_ID or not CLIENT_SECRET:
                 return jsonify({
                     "status": "error",
@@ -554,7 +530,6 @@ def create_order():
             )
 
             payment_result = payment_response.json()
-
             if payment_response.status_code != 200:
                 return jsonify({
                     "status": "error",
@@ -562,20 +537,16 @@ def create_order():
                     "details": payment_result
                 }), 502
 
-            if str(
-                payment_result.get("order_status", "")
-            ).upper() != "PAID":
-
+            if str(payment_result.get("order_status", "")).upper() != "PAID":
                 return jsonify({
                     "status": "error",
                     "message": "Cashfree payment is not successful yet"
                 }), 400
 
             try:
-                cashfree_amount = Decimal(
-                    str(payment_result.get("order_amount"))
-                ).quantize(Decimal("0.01"))
-
+                cashfree_amount = Decimal(str(payment_result.get("order_amount"))).quantize(
+                    Decimal("0.01")
+                )
             except (InvalidOperation, TypeError):
                 return jsonify({
                     "status": "error",
@@ -589,51 +560,38 @@ def create_order():
                 }), 400
 
             payment_status = "PAID"
-
         else:
             payment_status = "NOT PAID"
             cashfree_order_id = None
 
-        # Accept both camelCase and snake_case user ID.
-        raw_user_id = data.get("user_id") or data.get("userId")
-
+        raw_user_id = data.get("user_id")
         try:
-            user_id = (
-                int(raw_user_id)
-                if raw_user_id is not None
-                else None
-            )
+            user_id = int(raw_user_id) if raw_user_id is not None else None
         except (TypeError, ValueError):
             user_id = None
 
         connection = get_db_connection()
         cursor = connection.cursor()
 
-        # Prevent duplicate Cashfree orders.
+        # Prevent a successful Cashfree redirect/retry from creating duplicates.
         if cashfree_order_id:
-
             cursor.execute(
                 """
-                SELECT id, user_id, customer_name, email, phone,
-                       total_amount, payment_method, payment_status,
-                       order_status, cashfree_order_id,
-                       shipping_address, created_at
+                SELECT id, user_id, customer_name, email, phone, total_amount,
+                       payment_method, payment_status, order_status,
+                       cashfree_order_id, shipping_address, created_at
                 FROM orders
                 WHERE cashfree_order_id = %s
                 LIMIT 1
                 """,
                 (cashfree_order_id,)
             )
-
             existing_order = cursor.fetchone()
-
             if existing_order:
                 connection.commit()
-
                 return jsonify({
                     "status": "success",
                     "message": "Order already saved",
-                    "order_id": existing_order[0],
                     "order": {
                         "id": existing_order[0],
                         "user_id": existing_order[1],
@@ -646,11 +604,7 @@ def create_order():
                         "order_status": existing_order[8],
                         "cashfree_order_id": existing_order[9],
                         "shipping_address": existing_order[10],
-                        "created_at": (
-                            existing_order[11].isoformat()
-                            if existing_order[11]
-                            else None
-                        )
+                        "created_at": existing_order[11].isoformat() if existing_order[11] else None
                     }
                 }), 200
 
@@ -681,6 +635,20 @@ def create_order():
         order_db_id = saved_order[0]
 
         for item in clean_items:
+            # Only link the order item when the ID belongs to a real DB product.
+            # Temporary frontend IDs (for example Date.now()) are stored as NULL.
+            valid_product_id = None
+            candidate_id = item.get("product_id")
+
+            if candidate_id is not None:
+                cursor.execute(
+                    "SELECT id FROM products WHERE id = %s",
+                    (candidate_id,)
+                )
+                product_row = cursor.fetchone()
+                if product_row:
+                    valid_product_id = product_row[0]
+
             cursor.execute(
                 """
                 INSERT INTO order_items
@@ -689,7 +657,7 @@ def create_order():
                 """,
                 (
                     order_db_id,
-                    item["product_id"],
+                    valid_product_id,
                     item["product_name"],
                     item["quantity"],
                     item["price"]
@@ -701,7 +669,6 @@ def create_order():
         return jsonify({
             "status": "success",
             "message": "Order saved successfully",
-            "order_id": order_db_id,
             "order": {
                 "id": order_db_id,
                 "user_id": user_id,
@@ -714,11 +681,7 @@ def create_order():
                 "order_status": "PLACED",
                 "cashfree_order_id": cashfree_order_id,
                 "shipping_address": shipping_address,
-                "created_at": (
-                    saved_order[1].isoformat()
-                    if saved_order[1]
-                    else None
-                ),
+                "created_at": saved_order[1].isoformat() if saved_order[1] else None,
                 "items": [
                     {
                         "product_id": item["product_id"],
@@ -734,7 +697,6 @@ def create_order():
     except Exception as e:
         if connection:
             connection.rollback()
-
         return jsonify({
             "status": "error",
             "message": str(e)
@@ -743,12 +705,9 @@ def create_order():
     finally:
         if cursor:
             cursor.close()
-
         if connection:
             connection.close()
 
-
-# ---------------- GET ORDERS API ----------------
 
 @app.route("/api/orders", methods=["GET"])
 def get_orders():
@@ -760,11 +719,9 @@ def get_orders():
         cursor = connection.cursor()
 
         user_id_filter = request.args.get("user_id")
-
         if user_id_filter:
             try:
                 user_id_filter = int(user_id_filter)
-
             except ValueError:
                 return jsonify({
                     "status": "error",
@@ -773,24 +730,21 @@ def get_orders():
 
             cursor.execute(
                 """
-                SELECT id, user_id, customer_name, email, phone,
-                       total_amount, payment_method, payment_status,
-                       order_status, cashfree_order_id,
-                       shipping_address, created_at
+                SELECT id, user_id, customer_name, email, phone, total_amount,
+                       payment_method, payment_status, order_status,
+                       cashfree_order_id, shipping_address, created_at
                 FROM orders
                 WHERE user_id = %s
                 ORDER BY created_at DESC, id DESC
                 """,
                 (user_id_filter,)
             )
-
         else:
             cursor.execute(
                 """
-                SELECT id, user_id, customer_name, email, phone,
-                       total_amount, payment_method, payment_status,
-                       order_status, cashfree_order_id,
-                       shipping_address, created_at
+                SELECT id, user_id, customer_name, email, phone, total_amount,
+                       payment_method, payment_status, order_status,
+                       cashfree_order_id, shipping_address, created_at
                 FROM orders
                 ORDER BY created_at DESC, id DESC
                 """
@@ -801,7 +755,6 @@ def get_orders():
 
         for row in rows:
             order_id = row[0]
-
             cursor.execute(
                 """
                 SELECT product_id, product_name, quantity, price
@@ -811,7 +764,6 @@ def get_orders():
                 """,
                 (order_id,)
             )
-
             item_rows = cursor.fetchall()
 
             orders.append({
@@ -826,11 +778,7 @@ def get_orders():
                 "order_status": row[8],
                 "cashfree_order_id": row[9],
                 "shipping_address": row[10],
-                "created_at": (
-                    row[11].isoformat()
-                    if row[11]
-                    else None
-                ),
+                "created_at": row[11].isoformat() if row[11] else None,
                 "items": [
                     {
                         "product_id": item[0],
@@ -856,9 +804,9 @@ def get_orders():
     finally:
         if cursor:
             cursor.close()
-
         if connection:
             connection.close()
+
 
 
 # ---------------- CASHFREE CREATE PAYMENT ----------------
@@ -876,7 +824,6 @@ def create_payment():
 
         try:
             amount = float(data.get("amount"))
-
         except (TypeError, ValueError):
             return jsonify({
                 "status": "error",
