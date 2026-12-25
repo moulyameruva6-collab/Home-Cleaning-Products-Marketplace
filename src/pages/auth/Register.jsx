@@ -1,50 +1,73 @@
+
 import React, { useState } from "react";
-import { useDispatch } from "react-redux";
 import { useNavigate, Link } from "react-router-dom";
-import { registerUser } from "../../redux/slices/userSlice";
 import "../../styles/Register.css";
 
+const BACKEND_URL =
+  window.location.hostname === "localhost"
+    ? "http://localhost:5000"
+    : "https://home-cleaning-products-marketplace.onrender.com";
+
 export default function Register() {
-  const dispatch = useDispatch();
   const navigate = useNavigate();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleRegister = (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault();
 
-    // Password validation
     if (password.length < 6) {
       alert("Password must be at least 6 characters");
       return;
     }
 
-    // Confirm password validation
     if (password !== confirmPassword) {
       alert("Passwords do not match");
       return;
     }
 
-    // Register user
-    dispatch(
-      registerUser({
-        name: name.trim(),
-        email: email.trim().toLowerCase(),
-        password,
-      })
-    );
+    try {
+      setLoading(true);
 
-    alert("Registration successful! Please login.");
-    navigate("/login");
+      const response = await fetch(
+        `${BACKEND_URL}/api/auth/register`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            password,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        alert(data.message || "Registration failed");
+        return;
+      }
+
+      alert("Registration successful! Please login.");
+      navigate("/login");
+
+    } catch (error) {
+      console.error("Registration error:", error);
+      alert("Unable to connect to server. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="register-container">
-
-      {/* LEFT SIDE - BRANDING */}
 
       <div className="register-left">
         <h1>
@@ -73,8 +96,6 @@ export default function Register() {
           <span>✦</span> Fresh Spaces. Better Living.
         </div>
       </div>
-
-      {/* RIGHT SIDE - REGISTER FORM */}
 
       <div className="register-right">
         <div className="register-form-content">
@@ -116,6 +137,7 @@ export default function Register() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              minLength={6}
             />
 
             <label>Confirm Password</label>
@@ -125,10 +147,11 @@ export default function Register() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
+              minLength={6}
             />
 
-            <button type="submit">
-              Create My Account →
+            <button type="submit" disabled={loading}>
+              {loading ? "Creating Account..." : "Create My Account →"}
             </button>
 
           </form>

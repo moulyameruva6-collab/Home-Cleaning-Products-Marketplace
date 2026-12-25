@@ -5,34 +5,59 @@ import { useNavigate, Link } from "react-router-dom";
 import { loginUser } from "../../redux/slices/userSlice";
 import "../../styles/Login.css";
 
+const BACKEND_URL =
+  "https://home-cleaning-products-marketplace.onrender.com";
 export default function AdminLogin() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e) => {
-  e.preventDefault();
+  const handleLogin = async (e) => {
+    e.preventDefault();
 
-  if (
-    email.trim().toLowerCase() === "admin@gmail.com" &&
-    password === "admin123"
-  ) {
-    dispatch(
-      loginUser({
-        name: "CleanNest Admin",
-        email: "admin@gmail.com",
-        role: "admin",
-      })
-    );
+    if (loading) return;
 
-    alert("Admin login successful!");
-    navigate("/admin/dashboard");
-  } else {
-    alert("Invalid Admin email or password!");
-  }
-};
+    try {
+      setLoading(true);
+
+      const response = await fetch(`${BACKEND_URL}/api/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        alert(data.message || "Invalid admin email or password!");
+        return;
+      }
+
+      if (data.user.role !== "admin") {
+        alert("Access denied! Admin account only.");
+        return;
+      }
+
+      dispatch(loginUser(data.user));
+
+      alert("Admin login successful!");
+      navigate("/admin/dashboard");
+    } catch (error) {
+      console.error("Admin login error:", error);
+      alert("Unable to connect to server. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="login-container">
       <div className="login-left">
@@ -94,8 +119,8 @@ export default function AdminLogin() {
               required
             />
 
-            <button type="submit">
-              Admin Login →
+            <button type="submit" disabled={loading}>
+              {loading ? "Logging in..." : "Admin Login →"}
             </button>
           </form>
 

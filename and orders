@@ -1,0 +1,533 @@
+[1mdiff --git a/backend/app.py b/backend/app.py[m
+[1mindex 3d051ea..d33ccd6 100644[m
+[1m--- a/backend/app.py[m
+[1m+++ b/backend/app.py[m
+[36m@@ -4,10 +4,12 @@[m [mimport uuid[m
+ import re[m
+ import requests[m
+ import psycopg2[m
+[32m+[m[32mfrom decimal import Decimal, InvalidOperation[m
+ [m
+ from flask import Flask, jsonify, request[m
+ from flask_cors import CORS[m
+ from dotenv import load_dotenv[m
+[32m+[m[32mfrom werkzeug.security import generate_password_hash, check_password_hash[m
+ [m
+ load_dotenv()[m
+ [m
+[36m@@ -26,27 +28,16 @@[m [mCORS([m
+     }[m
+ )[m
+ [m
+[31m-# Cashfree configuration[m
+[32m+[m[32m# Environment variables[m
+ CLIENT_ID = os.getenv("CASHFREE_CLIENT_ID")[m
+ CLIENT_SECRET = os.getenv("CASHFREE_CLIENT_SECRET")[m
+ API_VERSION = os.getenv("CASHFREE_API_VERSION", "2025-01-01")[m
+[31m-[m
+[31m-# Supabase PostgreSQL configuration[m
+ DATABASE_URL = os.getenv("DATABASE_URL")[m
+ [m
+[31m-# Cashfree Sandbox[m
+ BASE_URL = "https://sandbox.cashfree.com/pg"[m
+ [m
+ [m
+[31m-def cashfree_headers():[m
+[31m-    return {[m
+[31m-        "x-client-id": CLIENT_ID,[m
+[31m-        "x-client-secret": CLIENT_SECRET,[m
+[31m-        "x-api-version": API_VERSION,[m
+[31m-        "Content-Type": "application/json",[m
+[31m-        "Accept": "application/json"[m
+[31m-    }[m
+[31m-[m
+[32m+[m[32m# ---------------- DATABASE CONNECTION ----------------[m
+ [m
+ def get_db_connection():[m
+     if not DATABASE_URL:[m
+[36m@@ -59,224 +50,875 @@[m [mdef get_db_connection():[m
+     )[m
+ [m
+ [m
+[32m+[m[32m# ---------------- CASHFREE HEADERS ----------------[m
+[32m+[m
+[32m+[m[32mdef cashfree_headers():[m
+[32m+[m[32m    return {[m
+[32m+[m[32m        "Content-Type": "application/json",[m
+[32m+[m[32m        "x-api-version": API_VERSION,[m
+[32m+[m[32m        "x-client-id": CLIENT_ID,[m
+[32m+[m[32m        "x-client-secret": CLIENT_SECRET[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# ---------------- HOME ----------------[m
+[32m+[m
+ @app.route("/", methods=["GET"])[m
+ def home():[m
+     return jsonify({[m
+[31m-        "message": "CleanNest Backend is Running!",[m
+[32m+[m[32m        "message": "CleanNest Backend Running",[m
+         "status": "success"[m
+     })[m
+ [m
+ [m
+[32m+[m[32m# ---------------- HEALTH CHECK ----------------[m
+[32m+[m
+ @app.route("/api/health", methods=["GET"])[m
+ def health():[m
+     return jsonify({[m
+[31m-        "status": "healthy",[m
+[31m-        "project": "CleanNest"[m
+[32m+[m[32m        "status": "success",[m
+[32m+[m[32m        "message": "Backend is running"[m
+     })[m
+ [m
+ [m
+[31m-# TEST SUPABASE DATABASE CONNECTION[m
+[32m+[m[32m# ---------------- DATABASE TEST ----------------[m
+[32m+[m
+ @app.route("/api/db-test", methods=["GET"])[m
+ def db_test():[m
+     connection = None[m
+[32m+[m[32m    cursor = None[m
+[32m+[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        connection = get_db_connection()[m
+[32m+[m[32m        cursor = connection.cursor()[m
+[32m+[m
+[32m+[m[32m        cursor.execute("SELECT current_database()")[m
+[32m+[m[32m        result = cursor.fetchone()[m
+[32m+[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "success",[m
+[32m+[m[32m            "message": "Database connected successfully",[m
+[32m+[m[32m            "database": result[0][m
+[32m+[m[32m        })[m
+[32m+[m
+[32m+[m[32m    except Exception as e:[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "error",[m
+[32m+[m[32m            "message": str(e)[m
+[32m+[m[32m        }), 500[m
+[32m+[m
+[32m+[m[32m    finally:[m
+[32m+[m[32m        if cursor:[m
+[32m+[m[32m            cursor.close()[m
+[32m+[m[32m        if connection:[m
+[32m+[m[32m            connection.close()[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# ---------------- REGISTER API ----------------[m
+[32m+[m
+[32m+[m[32m@app.route("/api/auth/register", methods=["POST"])[m
+[32m+[m[32mdef register():[m
+[32m+[m[32m    connection = None[m
+[32m+[m[32m    cursor = None[m
+ [m
+     try:[m
+[32m+[m[32m        data = request.get_json() or {}[m
+[32m+[m
+[32m+[m[32m        name = str([m
+[32m+[m[32m            data.get("name") or data.get("full_name") or ""[m
+[32m+[m[32m        ).strip()[m
+[32m+[m
+[32m+[m[32m        email = str(data.get("email") or "").strip().lower()[m
+[32m+[m[32m        password = str(data.get("password") or "")[m
+[32m+[m
+[32m+[m[32m        if not name or not email or not password:[m
+[32m+[m[32m            return jsonify({[m
+[32m+[m[32m                "status": "error",[m
+[32m+[m[32m                "message": "All fields are required"[m
+[32m+[m[32m            }), 400[m
+[32m+[m
+[32m+[m[32m        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):[m
+[32m+[m[32m            return jsonify({[m
+[32m+[m[32m                "status": "error",[m
+[32m+[m[32m                "message": "Enter a valid email address"[m
+[32m+[m[32m            }), 400[m
+[32m+[m
+[32m+[m[32m        if len(password) < 6:[m
+[32m+[m[32m            return jsonify({[m
+[32m+[m[32m                "status": "error",[m
+[32m+[m[32m                "message": "Password must be at least 6 characters"[m
+[32m+[m[32m            }), 400[m
+[32m+[m
+[32m+[m[32m        password_hash = generate_password_hash(password)[m
+[32m+[m
+         connection = get_db_connection()[m
+         cursor = connection.cursor()[m
+ [m
+         cursor.execute([m
+[31m-            "SELECT current_database(), version()"[m
+[32m+[m[32m            """[m
+[32m+[m[32m            INSERT INTO users[m
+[32m+[m[32m            (full_name, email, password_hash, role)[m
+[32m+[m[32m            VALUES (%s, %s, %s, %s)[m
+[32m+[m[32m            RETURNING id, full_name, email, role[m
+[32m+[m[32m            """,[m
+[32m+[m[32m            (name, email, password_hash, "user")[m
+         )[m
+ [m
+[31m-        result = cursor.fetchone()[m
+[32m+[m[32m        user = cursor.fetchone()[m
+[32m+[m[32m        connection.commit()[m
+ [m
+[31m-        cursor.close()[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "success",[m
+[32m+[m[32m            "message": "Registration successful",[m
+[32m+[m[32m            "user": {[m
+[32m+[m[32m                "id": str(user[0]),[m
+[32m+[m[32m                "name": user[1],[m
+[32m+[m[32m                "email": user[2],[m
+[32m+[m[32m                "role": user[3][m
+[32m+[m[32m            }[m
+[32m+[m[32m        }), 201[m
+[32m+[m
+[32m+[m[32m    except psycopg2.errors.UniqueViolation:[m
+[32m+[m[32m        if connection:[m
+[32m+[m[32m            connection.rollback()[m
+[32m+[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "error",[m
+[32m+[m[32m            "message": "Email already registered"[m
+[32m+[m[32m        }), 409[m
+[32m+[m
+[32m+[m[32m    except Exception as e:[m
+[32m+[m[32m        if connection:[m
+[32m+[m[32m            connection.rollback()[m
+[32m+[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "error",[m
+[32m+[m[32m            "message": str(e)[m
+[32m+[m[32m        }), 500[m
+[32m+[m
+[32m+[m[32m    finally:[m
+[32m+[m[32m        if cursor:[m
+[32m+[m[32m            cursor.close()[m
+[32m+[m[32m        if connection:[m
+[32m+[m[32m            connection.close()[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# ---------------- LOGIN API ----------------[m
+[32m+[m
+[32m+[m[32m@app.route("/api/auth/login", methods=["POST"])[m
+[32m+[m[32mdef login():[m
+[32m+[m[32m    connection = None[m
+[32m+[m[32m    cursor = None[m
+[32m+[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        data = request.get_json() or {}[m
+[32m+[m
+[32m+[m[32m        email = str(data.get("email") or "").strip().lower()[m
+[32m+[m[32m        password = str(data.get("password") or "")[m
+[32m+[m
+[32m+[m[32m        if not email or not password:[m
+[32m+[m[32m            return jsonify({[m
+[32m+[m[32m                "status": "error",[m
+[32m+[m[32m                "message": "Email and password are required"[m
+[32m+[m[32m            }), 400[m
+[32m+[m
+[32m+[m[32m        connection = get_db_connection()[m
+[32m+[m[32m        cursor = connection.cursor()[m
+[32m+[m
+[32m+[m[32m        cursor.execute([m
+[32m+[m[32m            """[m
+[32m+[m[32m            SELECT id, full_name, email, password_hash, role[m
+[32m+[m[32m            FROM users[m
+[32m+[m[32m            WHERE email = %s[m
+[32m+[m[32m            """,[m
+[32m+[m[32m            (email,)[m
+[32m+[m[32m        )[m
+[32m+[m
+[32m+[m[32m        user = cursor.fetchone()[m
+[32m+[m
+[32m+[m[32m        if not user or not check_password_hash(user[3], password):[m
+[32m+[m[32m            return jsonify({[m
+[32m+[m[32m                "status": "error",[m
+[32m+[m[32m                "message": "Invalid email or password"[m
+[32m+[m[32m            }), 401[m
+ [m
+         return jsonify({[m
+             "status": "success",[m
+[31m-            "message": "Supabase database connected successfully!",[m
+[31m-            "database": result[0],[m
+[31m-            "connection": "connected"[m
+[32m+[m[32m            "message": "Login successful",[m
+[32m+[m[32m            "user": {[m
+[32m+[m[32m                "id": str(user[0]),[m
+[32m+[m[32m                "name": user[1],[m
+[32m+[m[32m                "email": user[2],[m
+[32m+[m[32m                "role": user[4][m
+[32m+[m[32m            }[m
+         }), 200[m
+ [m
+[31m-    except Exception as error:[m
+[31m-        app.logger.error("Database connection failed: %s", error)[m
+[31m-[m
+[32m+[m[32m    except Exception as e:[m
+         return jsonify({[m
+             "status": "error",[m
+[31m-            "message": "Database connection failed. Check Render DATABASE_URL and Supabase settings."[m
+[32m+[m[32m            "message": str(e)[m
+         }), 500[m
+ [m
+     finally:[m
+[32m+[m[32m        if cursor:[m
+[32m+[m[32m            cursor.close()[m
+         if connection:[m
+             connection.close()[m
+ [m
+[31m-# GET ALL PRODUCTS[m
+[32m+[m
+[32m+[m[32m# ---------------- GET PRODUCTS API ----------------[m
+[32m+[m
+ @app.route("/api/products", methods=["GET"])[m
+ def get_products():[m
+     connection = None[m
+[32m+[m[32m    cursor = None[m
+[32m+[m
+     try:[m
+         connection = get_db_connection()[m
+         cursor = connection.cursor()[m
+ [m
+[31m-        cursor.execute("""[m
+[31m-            SELECT p.id, p.name, c.name, p.price, p.stock,[m
+[31m-                   p.description, p.image_url[m
+[32m+[m[32m        cursor.execute([m
+[32m+[m[32m            """[m
+[32m+[m[32m            SELECT[m
+[32m+[m[32m                p.id,[m
+[32m+[m[32m                p.name,[m
+[32m+[m[32m                c.name AS category,[m
+[32m+[m[32m                p.price,[m
+[32m+[m[32m                p.stock,[m
+[32m+[m[32m                p.description,[m
+[32m+[m[32m                p.image_url[m
+             FROM products p[m
+             LEFT JOIN categories c ON p.category_id = c.id[m
+             WHERE p.is_active = TRUE[m
+[31m-            ORDER BY p.id DESC[m
+[31m-        """)[m
+[32m+[m[32m            ORDER BY p.created_at DESC[m
+[32m+[m[32m            """[m
+[32m+[m[32m        )[m
+ [m
+         rows = cursor.fetchall()[m
+[31m-        cursor.close()[m
+[31m-[m
+[31m-        products = [{[m
+[31m-            "id": row[0],[m
+[31m-            "name": row[1],[m
+[31m-            "category": row[2] or "",[m
+[31m-            "price": float(row[3]),[m
+[31m-            "stock": row[4],[m
+[31m-            "description": row[5] or "",[m
+[31m-            "image": row[6] or ""[m
+[31m-        } for row in rows][m
+[32m+[m
+[32m+[m[32m        products = [][m
+[32m+[m
+[32m+[m[32m        for row in rows:[m
+[32m+[m[32m            products.append({[m
+[32m+[m[32m                "id": str(row[0]),[m
+[32m+[m[32m                "name": row[1],[m
+[32m+[m[32m                "category": row[2],[m
+[32m+[m[32m                "price": float(row[3]),[m
+[32m+[m[32m                "stock": row[4],[m
+[32m+[m[32m                "description": row[5],[m
+[32m+[m[32m                "image": row[6][m
+[32m+[m[32m            })[m
+ [m
+         return jsonify(products), 200[m
+ [m
+[31m-    except Exception:[m
+[31m-        app.logger.exception("Get products failed")[m
+[31m-        return jsonify({"error": "Unable to fetch products"}), 500[m
+[32m+[m[32m    except Exception as e:[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "error",[m
+[32m+[m[32m            "message": str(e)[m
+[32m+[m[32m        }), 500[m
+ [m
+     finally:[m
+[32m+[m[32m        if cursor:[m
+[32m+[m[32m            cursor.close()[m
+         if connection:[m
+             connection.close()[m
+ [m
+ [m
+[31m-# ADD PRODUCT[m
+[32m+[m[32m# ---------------- ADD PRODUCT API ----------------[m
+[32m+[m
+ @app.route("/api/products", methods=["POST"])[m
+[31m-def add_product_api():[m
+[32m+[m[32mdef add_product():[m
+     connection = None[m
+[32m+[m[32m    cursor = None[m
+ [m
+     try:[m
+[31m-        data = request.get_json(silent=True) or {}[m
+[32m+[m[32m        data = request.get_json() or {}[m
+ [m
+[31m-        name = str(data.get("name", "")).strip()[m
+[31m-        category = str(data.get("category", "")).strip()[m
+[31m-        description = str(data.get("description", "")).strip()[m
+[31m-        image = str(data.get("image", "")).strip()[m
+[32m+[m[32m        name = str(data.get("name") or "").strip()[m
+[32m+[m[32m        category = str(data.get("category") or "").strip()[m
+[32m+[m[32m        description = str(data.get("description") or "").strip()[m
+[32m+[m[32m        image = str([m
+[32m+[m[32m            data.get("image") or data.get("image_url") or ""[m
+[32m+[m[32m        ).strip()[m
+ [m
+         try:[m
+[31m-            price = float(data.get("price", 0))[m
+[31m-            stock = int(data.get("stock", -1))[m
+[32m+[m[32m            price = float(data.get("price"))[m
+[32m+[m[32m            stock = int(data.get("stock", 0))[m
+         except (TypeError, ValueError):[m
+[31m-            return jsonify({"error": "Invalid price or stock"}), 400[m
+[31m-[m
+[31m-        if not name or not category:[m
+[31m-            return jsonify({"error": "Name and category are required"}), 400[m
+[32m+[m[32m            return jsonify({[m
+[32m+[m[32m                "status": "error",[m
+[32m+[m[32m                "message": "Invalid price or stock"[m
+[32m+[m[32m            }), 400[m
+ [m
+[31m-        if price <= 0 or stock < 0:[m
+[31m-            return jsonify({"error": "Invalid price or stock"}), 400[m
+[32m+[m[32m        if not name or not category or price < 0 or stock < 0:[m
+[32m+[m[32m            return jsonify({[m
+[32m+[m[32m                "status": "error",[m
+[32m+[m[32m                "message": "Enter valid product details"[m
+[32m+[m[32m            }), 400[m
+ [m
+         connection = get_db_connection()[m
+         cursor = connection.cursor()[m
+ [m
+[31m-        cursor.execute("""[m
+[31m-            INSERT INTO categories (name)[m
+[31m-            VALUES (%s)[m
+[32m+[m[32m        cursor.execute([m
+[32m+[m[32m            """[m
+[32m+[m[32m            INSERT INTO categories (id, name)[m
+[32m+[m[32m            VALUES (%s, %s)[m
+             ON CONFLICT (name)[m
+             DO UPDATE SET name = EXCLUDED.name[m
+             RETURNING id[m
+[31m-        """, (category,))[m
+[32m+[m[32m            """,[m
+[32m+[m[32m            (str(uuid.uuid4()), category)[m
+[32m+[m[32m        )[m
+ [m
+         category_id = cursor.fetchone()[0][m
+ [m
+[31m-        cursor.execute("""[m
+[32m+[m[32m        cursor.execute([m
+[32m+[m[32m            """[m
+             INSERT INTO products[m
+[31m-            (name, description, price, stock, image_url, category_id)[m
+[31m-            VALUES (%s, %s, %s, %s, %s, %s)[m
+[32m+[m[32m            (id, name, description, price, stock, image_url,[m
+[32m+[m[32m             category_id, is_active)[m
+[32m+[m[32m            VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE)[m
+             RETURNING id[m
+[31m-        """, (name, description, price, stock, image, category_id))[m
+[32m+[m[32m            """,[m
+[32m+[m[32m            ([m
+[32m+[m[32m                str(uuid.uuid4()),[m
+[32m+[m[32m                name,[m
+[32m+[m[32m                description,[m
+[32m+[m[32m                price,[m
+[32m+[m[32m                stock,[m
+[32m+[m[32m                image,[m
+[32m+[m[32m                category_id[m
+[32m+[m[32m            )[m
+[32m+[m[32m        )[m
+ [m
+         product_id = cursor.fetchone()[0][m
+         connection.commit()[m
+[31m-        cursor.close()[m
+ [m
+         return jsonify({[m
+[32m+[m[32m            "status": "success",[m
+             "message": "Product added successfully",[m
+[31m-            "product": {[m
+[31m-                "id": product_id,[m
+[31m-                "name": name,[m
+[31m-                "category": category,[m
+[31m-                "price": price,[m
+[31m-                "stock": stock,[m
+[31m-                "description": description,[m
+[31m-                "image": image[m
+[31m-            }[m
+[32m+[m[32m            "id": str(product_id)[m
+         }), 201[m
+ [m
+[31m-    except Exception:[m
+[32m+[m[32m    except Exception as e:[m
+         if connection:[m
+             connection.rollback()[m
+ [m
+[31m-        app.logger.exception("Add product failed")[m
+[31m-        return jsonify({"error": "Unable to add product"}), 500[m
+[32m+[m[32m        return jsonify({[m
+[32m+[m[32m            "status": "error",[m
+[32m+[m[32m            "message": str(e)[m
+[32m+[m[32m        }), 500[m
+ [m
+     finally:[m
+[32m+[m[32m        if cursor:[m
+[32m+[m[32m            cursor.close()[m
+         if connection:[m
+             connection.close()[m
+ [m
+ [m
+[31m-# CREATE CASHFREE PAYMENT[m
+[31m-@app.route("/api/payment/create", methods=["POST"])[m
+[31m-def create_payment():[m
+[32m+[m[32m# ---------------- CREATE ORDER API ----------------[m
+[32m+[m
+[32m+[m[32m@app.route("/api/orders", methods=["POST"])[m
+[32m+[m[32mdef create_order():[m
+[32m+[m[32m    connection = None[m
+[32m+[m[32m    cursor = None[m
+[32m+[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        data = request.get_json() or {}[m
+[32m+[m[32m        customer = data.get("customer") or {}[m
+[32m+[m[32m        items = data.get("items") or [][m
+[32m+[m
+[32m+[m[32m        customer_name = str([m
+[32m+[m[32m            data.get("customer_name") or customer.get("name") or ""[m
+[32m+[m[32m        ).strip()[m
+[32m+[m
+[32m+[m[32m        email = str([m
+[32m+[m[32m            data.get("email") or customer.get("email") or ""[m
+[32m+[m[32m        ).strip().lower()[m
+[32m+[m
+[32m+[m[32m        phone = str([m
+[32m+[m[32m            data.get("phone") or customer.get("phone") or ""[m
+[32m+[m[32m        ).strip()[m
+[32m+[m
+[32m+[m[32m        shipping_address = str([m
+[32m+[m[32m            data.get("shipping_address")[m
+[32m+[m[32m            or ", ".join([m
+[32m+[m[32m                str(part) for part in [[m
+[32m+[m[32m                    customer.get("address"),[m
+[32m+[m[32m                    customer.get("city"),[m
+[32m+[m[32m                    customer.get("pincode")[m
+[32m+[m[32m                ] if part[m
+[32m+[m[32m            )[m
+[32m+[m[32m        ).strip()[m
+[32m+[m
+[32m+[m[32m        payment_method = str([m
+[32m+[m[32m            data.get("payment_method")[m
+[32m+[m[32m            or data.get("paymentMethod")[m
+[32m+[m[32m            or customer.get("paymentMethod")[m
+[32m+[m[32m            or ""[m
+[32m+[m[32m        ).strip()[m
+[32m+[m
+[32m+[m[32m        cashfree_o

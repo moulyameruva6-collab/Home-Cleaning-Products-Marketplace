@@ -1,38 +1,76 @@
 
-import React, { useState } from "react";
-import { useSelector, useDispatch } from "react-redux";
-import { removeUser } from "../../redux/slices/userSlice";
+import React, { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import "../../styles/ManageUsers.css";
 
-const ManageUsers = () => {
-  const dispatch = useDispatch();
-  const [search, setSearch] = useState("");
+const BACKEND_URL =
+  window.location.hostname === "localhost"
+    ? "http://localhost:5000"
+    : "https://home-cleaning-products-marketplace.onrender.com";
 
-  const users = useSelector(
-    (state) => state.user.users || []
-  );
+const ManageUsers = () => {
+  const [search, setSearch] = useState("");
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
 
   const currentUser = useSelector(
     (state) => state.user.currentUser
   );
 
-  // Admin details
   const admin = {
     id: "ADMIN",
     name: "Admin",
     email: "admin@gmail.com",
-    role: "Admin",
+    role: "admin",
     status:
-      currentUser?.role === "admin" ? "Active" : "Registered",
+      currentUser?.role?.toLowerCase() === "admin"
+        ? "Active"
+        : "Registered",
   };
 
-  // Customers + Admin
-  const allUsers = [
-    admin,
-    ...users.filter(
-      (user) => user.email?.toLowerCase() !== admin.email
-    ),
-  ];
+  const fetchUsers = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await fetch(`${BACKEND_URL}/api/users`);
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load users");
+      }
+
+      const userList = Array.isArray(data)
+        ? data
+        : data.users || [];
+
+      setUsers(
+        userList.map((user) => ({
+          ...user,
+          id: String(user.id),
+          name: user.name || user.full_name || "Customer",
+        }))
+      );
+    } catch (err) {
+      setError(err.message || "Unable to connect to server");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const customerUsers = users.filter(
+    (user) =>
+      user.email?.toLowerCase() !== admin.email.toLowerCase() &&
+      user.role?.toLowerCase() !== "admin"
+  );
+
+  const allUsers = [admin, ...customerUsers];
 
   const filteredUsers = allUsers.filter((user) => {
     const name = user.name || "";
@@ -44,15 +82,42 @@ const ManageUsers = () => {
     );
   });
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (id === "ADMIN") return;
 
     const confirmDelete = window.confirm(
       "Are you sure you want to remove this user?"
     );
 
-    if (confirmDelete) {
-      dispatch(removeUser(id));
+    if (!confirmDelete) return;
+
+    try {
+      setDeletingId(id);
+
+      const response = await fetch(
+        `${BACKEND_URL}/api/users/${id}`,
+        {
+          method: "DELETE",
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to remove user");
+      }
+
+      setUsers((previousUsers) =>
+        previousUsers.filter(
+          (user) => String(user.id) !== String(id)
+        )
+      );
+
+      alert("User removed successfully!");
+    } catch (err) {
+      alert(err.message || "Unable to remove user");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -82,7 +147,7 @@ const ManageUsers = () => {
           <span>🛍️</span>
           <div>
             <h3>Registered Customers</h3>
-            <h2>{users.length}</h2>
+            <h2>{customerUsers.length}</h2>
           </div>
         </div>
       </div>
@@ -97,7 +162,18 @@ const ManageUsers = () => {
       </div>
 
       <div className="users-table-container">
-        {filteredUsers.length === 0 ? (
+        {loading ? (
+          <div className="no-users">
+            <h2>Loading Users...</h2>
+            <p>Please wait.</p>
+          </div>
+        ) : error ? (
+          <div className="no-users">
+            <h2>Unable to Load Users</h2>
+            <p>{error}</p>
+            <button onClick={fetchUsers}>Retry</button>
+          </div>
+        ) : filteredUsers.length === 0 ? (
           <div className="no-users">
             <h2>No Users Found</h2>
             <p>No users match your search.</p>
@@ -119,16 +195,16 @@ const ManageUsers = () => {
               {filteredUsers.map((user) => (
                 <tr key={user.id}>
                   <td>#{user.id}</td>
+
                   <td className="user-name">
                     {user.name || "Customer"}
                   </td>
+
                   <td>{user.email}</td>
 
                   <td>
                     <span className="user-role">
-                      {user.role === "Admin" || user.id === "ADMIN"
-                        ? "Admin"
-                        : "Customer"}
+                      {user.id === "ADMIN" ? "Admin" : "Customer"}
                     </span>
                   </td>
 
@@ -147,8 +223,11 @@ const ManageUsers = () => {
                       <button
                         className="delete-user-btn"
                         onClick={() => handleDelete(user.id)}
+                        disabled={deletingId === user.id}
                       >
-                        Remove
+                        {deletingId === user.id
+                          ? "Removing..."
+                          : "Remove"}
                       </button>
                     )}
                   </td>

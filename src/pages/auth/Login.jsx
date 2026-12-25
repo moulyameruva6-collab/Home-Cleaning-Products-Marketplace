@@ -1,36 +1,61 @@
 
 import React, { useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import { useNavigate, Link } from "react-router-dom";
 import { loginUser } from "../../redux/slices/userSlice";
 import "../../styles/Login.css";
 
+const BACKEND_URL =
+  "https://home-cleaning-products-marketplace.onrender.com";
 export default function Login() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const users = useSelector((state) => state.user.users);
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
 
-    const user = users.find(
-      (item) =>
-        item.email === email.trim().toLowerCase() &&
-        item.password === password
-    );
+    if (loading) return;
 
-    if (!user) {
-      alert("Invalid email or password. Please register first!");
-      return;
+    try {
+      setLoading(true);
+
+      const response = await fetch(`${BACKEND_URL}/api/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        alert(data.message || "Invalid email or password!");
+        return;
+      }
+
+      dispatch(loginUser(data.user));
+
+      alert("Login successful!");
+
+      if (data.user.role === "admin") {
+        navigate("/admin/dashboard");
+      } else {
+        navigate("/");
+      }
+    } catch (error) {
+      console.error("Login error:", error);
+      alert("Unable to connect to server. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    dispatch(loginUser(user));
-    alert("Login successful!");
-    navigate("/");
   };
 
   return (
@@ -94,8 +119,8 @@ export default function Login() {
               required
             />
 
-            <button type="submit">
-              Login to Account →
+            <button type="submit" disabled={loading}>
+              {loading ? "Logging in..." : "Login to Account →"}
             </button>
           </form>
 

@@ -11,7 +11,9 @@ import { placeOrder } from "../../redux/slices/orderSlice";
 import { removeFromCart } from "../../redux/slices/cartSlice";
 import "../../styles/Checkout.css";
 
-const BACKEND_URL = "https://home-cleaning-products-marketplace.onrender.com";
+const BACKEND_URL =
+  "https://home-cleaning-products-marketplace.onrender.com";
+
 // Load Cashfree SDK
 const loadCashfreeSDK = () => {
   return new Promise((resolve, reject) => {
@@ -24,11 +26,9 @@ const loadCashfreeSDK = () => {
 
     if (existingScript) {
       existingScript.addEventListener("load", () => {
-        if (window.Cashfree) {
-          resolve(window.Cashfree);
-        } else {
-          reject(new Error("Cashfree SDK failed to initialize."));
-        }
+        window.Cashfree
+          ? resolve(window.Cashfree)
+          : reject(new Error("Cashfree SDK failed to initialize."));
       });
 
       existingScript.addEventListener("error", () => {
@@ -39,17 +39,14 @@ const loadCashfreeSDK = () => {
     }
 
     const script = document.createElement("script");
-
     script.id = "cashfree-sdk";
     script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
     script.async = true;
 
     script.onload = () => {
-      if (window.Cashfree) {
-        resolve(window.Cashfree);
-      } else {
-        reject(new Error("Cashfree SDK failed to initialize."));
-      }
+      window.Cashfree
+        ? resolve(window.Cashfree)
+        : reject(new Error("Cashfree SDK failed to initialize."));
     };
 
     script.onerror = () => {
@@ -60,7 +57,7 @@ const loadCashfreeSDK = () => {
   });
 };
 
-// Load pending order
+// Load pending order after Cashfree redirect
 const loadPendingOrder = () => {
   try {
     const saved = sessionStorage.getItem("cleanNestPendingOrder");
@@ -70,13 +67,10 @@ const loadPendingOrder = () => {
   }
 };
 
-// Load selected cart product IDs
+// Load selected cart IDs
 const loadSelectedIds = () => {
   try {
-    const saved = sessionStorage.getItem(
-      "cleanNestCheckoutItemIds"
-    );
-
+    const saved = sessionStorage.getItem("cleanNestCheckoutItemIds");
     return saved ? JSON.parse(saved) : null;
   } catch {
     return null;
@@ -88,31 +82,28 @@ const Checkout = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const cartItems = useSelector((state) => state.cart.items);
+  const cartItems = useSelector((state) => state.cart.items || []);
 
   const currentUser = useSelector(
     (state) => state.user.currentUser
   );
 
+  const orderId = searchParams.get("order_id");
+
   const pendingOrder = loadPendingOrder();
   const selectedIds = loadSelectedIds();
 
-  // Selected products for Buy Now
   const selectedCartItems = selectedIds
     ? cartItems.filter((item) =>
         selectedIds.includes(String(item.id))
       )
     : cartItems;
 
-  // Use saved items after Cashfree redirect
-  const orderId = searchParams.get("order_id");
-
   const checkoutItems =
     orderId && pendingOrder
       ? pendingOrder.items
       : selectedCartItems;
 
-  // Calculate total
   const total = checkoutItems.reduce(
     (sum, item) =>
       sum +
@@ -138,13 +129,53 @@ const Checkout = () => {
   const verificationStarted = useRef(false);
   const orderPlaced = useRef(false);
 
-  // Remove only purchased products
+  // Remove purchased products from cart
   const removePurchasedItems = (items) => {
     items.forEach((item) => {
       dispatch(removeFromCart(item.id));
     });
 
     sessionStorage.removeItem("cleanNestCheckoutItemIds");
+  };
+
+  // Save order in Supabase
+  const saveOrderToDatabase = async ({
+    customer,
+    items,
+    paymentMethod,
+    paymentStatus = "NOT_PAID",
+    cashfreeOrderId = null,
+    userId = currentUser?.id || null,
+  }) => {
+    const response = await fetch(`${BACKEND_URL}/api/orders`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        userId,
+        customer,
+        items: items.map((item) => ({
+          id: item.id,
+          name: item.name || item.product_name || "Product",
+          price: Number(item.price || 0),
+          quantity: Number(item.quantity || 1),
+        })),
+        paymentMethod,
+        paymentStatus,
+        cashfreeOrderId,
+      }),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || result.status !== "success") {
+      throw new Error(
+        result.message || "Unable to save order in database."
+      );
+    }
+
+    return result;
   };
 
   // Verify Cashfree payment after redirect
@@ -182,22 +213,33 @@ const Checkout = () => {
 
         if (!response.ok) {
           throw new Error(
-            result.error || "Payment verification failed."
+            result.message ||
+              result.error ||
+              "Payment verification failed."
           );
         }
 
-        // Normalize payment status
         const paymentStatus = String(
-          result.payment_status || ""
+          result.payment_status || result.order_status || ""
         )
           .trim()
           .toUpperCase();
 
-        // PAYMENT SUCCESS
-        if (paymentStatus === "SUCCESS") {
-          if (orderPlaced.current) {
-            return;
-          }
+        // Successful payment
+        if (
+          paymentStatus === "PAID" ||
+          paymentStatus === "SUCCESS"
+        ) {
+          if (orderPlaced.current) return;
+
+          const databaseOrder = await saveOrderToDatabase({
+            customer: savedOrder.customer,
+            items: savedOrder.items,
+            paymentMethod: "Online Payment",
+            paymentStatus: "PAID",
+            cashfreeOrderId: orderId,
+            userId: savedOrder.userId || null,
+          });
 
           orderPlaced.current = true;
 
@@ -209,6 +251,7 @@ const Checkout = () => {
               paymentMethod: "Online Payment",
               paymentStatus: "Paid",
               cashfreeOrderId: orderId,
+              databaseOrderId: databaseOrder.order_id,
             })
           );
 
@@ -217,27 +260,23 @@ const Checkout = () => {
           sessionStorage.removeItem("cleanNestPendingOrder");
 
           alert(
-            "Payment successful! Your order has been placed."
+            "Payment successful! Your order has been saved."
           );
 
           navigate("/orders", { replace: true });
-        }
-
-        // PAYMENT PENDING
-        else if (paymentStatus === "PENDING") {
+        } else if (
+          paymentStatus === "PENDING" ||
+          paymentStatus === "ACTIVE"
+        ) {
           setError(
-            "Your payment is still pending. Please refresh this page after some time to verify again."
+            "Your payment is still pending. Please refresh this page later."
           );
-        }
-
-        // PAYMENT FAILED
-        else {
+        } else {
           setError(
             "Payment failed. Your order has not been placed."
           );
 
           sessionStorage.removeItem("cleanNestPendingOrder");
-          sessionStorage.removeItem("cleanNestCheckoutItemIds");
         }
       } catch (err) {
         setError(
@@ -266,9 +305,7 @@ const Checkout = () => {
     e.preventDefault();
     setError("");
 
-    if (loading || verifying) {
-      return;
-    }
+    if (loading || verifying) return;
 
     if (checkoutItems.length === 0) {
       setError("No products selected for checkout.");
@@ -285,6 +322,16 @@ const Checkout = () => {
       return;
     }
 
+    if (
+      !formData.name.trim() ||
+      !formData.email.trim() ||
+      !formData.address.trim() ||
+      !formData.city.trim()
+    ) {
+      setError("Please fill all delivery details.");
+      return;
+    }
+
     const order = {
       customer: { ...formData },
       items: checkoutItems,
@@ -297,11 +344,25 @@ const Checkout = () => {
       try {
         setLoading(true);
 
-        dispatch(placeOrder(order));
+        const databaseOrder = await saveOrderToDatabase({
+          customer: formData,
+          items: checkoutItems,
+          paymentMethod: "Cash on Delivery",
+          paymentStatus: "NOT_PAID",
+          userId: currentUser?.id || null,
+        });
+
+        dispatch(
+          placeOrder({
+            ...order,
+            paymentStatus: "Not Paid",
+            databaseOrderId: databaseOrder.order_id,
+          })
+        );
 
         removePurchasedItems(checkoutItems);
 
-        alert("Your order has been placed successfully!");
+        alert("Your order has been saved successfully!");
 
         navigate("/orders");
       } catch (err) {
@@ -339,7 +400,9 @@ const Checkout = () => {
 
       if (!response.ok) {
         throw new Error(
-          result.error || "Unable to create payment."
+          result.message ||
+            result.error ||
+            "Unable to create payment."
         );
       }
 
@@ -352,13 +415,14 @@ const Checkout = () => {
         );
       }
 
-      // Save order before redirect
+      // Store order details before redirect
       sessionStorage.setItem(
         "cleanNestPendingOrder",
         JSON.stringify({
           customer: { ...formData },
           items: checkoutItems,
           total,
+          userId: currentUser?.id || null,
           cashfreeOrderId: result.order_id,
         })
       );
@@ -400,21 +464,16 @@ const Checkout = () => {
   }
 
   // No products selected
-  if (
-    checkoutItems.length === 0 &&
-    !orderId
-  ) {
+  if (checkoutItems.length === 0 && !orderId) {
     return (
       <div className="checkout-page">
         <h2>No products selected!</h2>
-        <Link to="/products">
-          Continue Shopping
-        </Link>
+        <Link to="/products">Continue Shopping</Link>
       </div>
     );
   }
 
-  // Payment verification error or pending status
+  // Payment verification error
   if (orderId && error) {
     return (
       <div className="checkout-page">
@@ -431,9 +490,7 @@ const Checkout = () => {
         </button>
 
         <p>
-          <Link to="/orders">
-            Go to My Orders
-          </Link>
+          <Link to="/orders">Go to My Orders</Link>
         </p>
       </div>
     );
@@ -453,9 +510,7 @@ const Checkout = () => {
           <h2>Delivery Information</h2>
 
           {error && (
-            <p className="checkout-error">
-              {error}
-            </p>
+            <p className="checkout-error">{error}</p>
           )}
 
           <form onSubmit={handleSubmit}>
@@ -569,7 +624,8 @@ const Checkout = () => {
               key={item.id}
             >
               <span>
-                {item.name} × {item.quantity || 1}
+                {item.name || item.product_name} ×{" "}
+                {item.quantity || 1}
               </span>
 
               <strong>

@@ -267,6 +267,101 @@ def login():
             connection.close()
 
 
+# ---------------- GET USERS API ----------------
+
+@app.route("/api/users", methods=["GET"])
+def get_users():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            SELECT id, full_name, email, role
+            FROM users
+            ORDER BY id DESC
+        """)
+
+        rows = cursor.fetchall()
+
+        users = []
+
+        for row in rows:
+            users.append({
+                "id": str(row[0]),
+                "name": row[1],
+                "email": row[2],
+                "role": row[3]
+            })
+
+        return jsonify(users), 200
+
+    except Exception as e:
+        return jsonify({
+            "status": "error",
+            "message": str(e)
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+
+
+# ---------------- DELETE USER API ----------------
+
+@app.route("/api/users/<int:user_id>", methods=["DELETE"])
+def delete_user(user_id):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            DELETE FROM users
+            WHERE id = %s
+            AND LOWER(role) != 'admin'
+            RETURNING id
+        """, (user_id,))
+
+        deleted_user = cursor.fetchone()
+
+        if not deleted_user:
+            connection.rollback()
+            return jsonify({
+                "status": "error",
+                "message": "User not found or cannot be deleted"
+            }), 404
+
+        connection.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": "User removed successfully"
+        }), 200
+
+    except Exception as e:
+        if connection:
+            connection.rollback()
+
+        return jsonify({
+            "status": "error",
+            "message": str(e)
+        }), 500
+
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+
+
+
 # ---------------- GET PRODUCTS API ----------------
 
 @app.route("/api/products", methods=["GET"])
